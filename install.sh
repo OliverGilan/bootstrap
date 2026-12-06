@@ -1,0 +1,60 @@
+#!/bin/bash
+# First step on a new machine. Run it with:
+#   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/OliverGilan/bootstrap/main/install.sh)"
+#
+# It installs the tools needed to get the private environment repo, clones it, and runs its bootstrap.
+# Each step skips work that is already done, so you can run it again.
+set -euo pipefail
+
+dir="$HOME/Development/environment"
+mise="$HOME/.local/bin/mise"
+
+step() { printf '\n==> %s\n' "$*"; }
+
+case "$(uname -s)" in
+  Darwin)
+    step "Homebrew (also installs the Xcode Command Line Tools)"
+    if [ -x /opt/homebrew/bin/brew ]; then
+      echo "already installed"
+    else
+      /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    fi
+    eval "$(/opt/homebrew/bin/brew shellenv)"
+    ;;
+  Linux)
+    step "git and curl"
+    sudo apt-get update -qq
+    sudo apt-get install -y -qq git curl
+    ;;
+  *)
+    echo "Unsupported OS: $(uname -s)" >&2
+    exit 1
+    ;;
+esac
+
+step "mise"
+if [ -x "$mise" ]; then
+  echo "already installed"
+else
+  curl -fsSL https://mise.run | sh
+fi
+
+gh() { "$mise" exec github-cli -- gh "$@"; }
+
+step "GitHub login"
+if gh auth status --hostname github.com >/dev/null 2>&1; then
+  echo "already logged in"
+else
+  echo "Open https://github.com/login/device on your iPhone and type the code below."
+  gh auth login --hostname github.com --git-protocol https --web
+fi
+
+step "environment repo"
+if [ -d "$dir" ]; then
+  echo "already at $dir"
+else
+  mkdir -p "$(dirname "$dir")"
+  gh repo clone OliverGilan/environment "$dir"
+fi
+
+exec "$dir/bootstrap"
