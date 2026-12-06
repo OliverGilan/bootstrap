@@ -50,8 +50,15 @@ else
 fi
 
 step "environment repo"
-if [ -d "$dir" ]; then
+if [ -d "$dir/.jj" ]; then
   echo "already at $dir"
+elif [ -d "$dir" ]; then
+  # A plain git clone from an earlier run that stopped early: get the newest version.
+  if [ -z "$(git -C "$dir" status --porcelain)" ]; then
+    git -C "$dir" pull --ff-only
+  else
+    echo "$dir has local changes. Leaving it as it is."
+  fi
 else
   mkdir -p "$(dirname "$dir")"
   gh repo clone OliverGilan/environment "$dir"
